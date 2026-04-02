@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>water for you</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --color-bg: #fafafa;
+    --color-text-primary: #1a1a1a;
+    --color-text-secondary: #555;
+    --color-text-tertiary: #999;
+    --color-surface: #f0f0ee;
+    --color-border: rgba(0,0,0,0.12);
+    --color-border-hover: rgba(0,0,0,0.22);
+    --font-sans: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', sans-serif;
+    --radius-lg: 14px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-bg: #111;
+      --color-text-primary: #ece9e3;
+      --color-text-secondary: #aaa;
+      --color-text-tertiary: #666;
+      --color-surface: #1e1e1e;
+      --color-border: rgba(255,255,255,0.10);
+      --color-border-hover: rgba(255,255,255,0.20);
+    }
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--color-bg);
+    font-family: var(--font-sans);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #setup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+    padding: 3rem 2rem;
+    width: 100%;
+    max-width: 380px;
+  }
+
+  #setup h1 {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+    letter-spacing: 0.04em;
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  .name-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .name-group label {
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+    letter-spacing: 0.08em;
+  }
+
+  .name-group input {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    color: var(--color-text-primary);
+    background: transparent;
+    border: none;
+    border-bottom: 0.5px solid var(--color-border-hover);
+    padding: 6px 2px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+
+  .name-group input:focus { border-bottom-color: var(--color-text-secondary); }
+  .name-group input::placeholder { color: var(--color-text-tertiary); }
+
+  #start-btn {
+    margin-top: 0.5rem;
+    padding: 10px 40px;
+    font-size: 14px;
+    font-family: var(--font-sans);
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+    border: 0.5px solid var(--color-border-hover);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+
+  #start-btn:hover { background: var(--color-border); }
+  #start-btn:active { transform: scale(0.97); }
+
+  #scene {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem 2.5rem;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  #message-area {
+    font-size: 15px;
+    color: var(--color-text-primary);
+    line-height: 1.9;
+    text-align: center;
+    max-width: 320px;
+    min-height: 64px;
+    transition: opacity 0.45s ease;
+    white-space: pre-line;
+  }
+
+  #glass-container {
+    position: relative;
+    width: 100px;
+    height: 160px;
+  }
+
+  #glass-glow {
+    position: absolute;
+    inset: -12px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(160,200,255,0.15) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+
+  #glass-container:hover #glass-glow { opacity: 1; }
+
+  svg#glass-svg { width: 100px; height: 160px; overflow: visible; display: block; }
+
+  #water-fill {
+    transition: height 1.2s cubic-bezier(0.4, 0, 0.2, 1), y 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  #sip-btn {
+    padding: 10px 32px;
+    font-size: 14px;
+    font-family: var(--font-sans);
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+    border: 0.5px solid var(--color-border-hover);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+
+  #sip-btn:hover { background: var(--color-border); }
+  #sip-btn:active { transform: scale(0.97); }
+  #sip-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+
+  #sip-count {
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    letter-spacing: 0.06em;
+  }
+
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(160,210,255,0.32);
+    width: 60px; height: 60px;
+    left: 20px; top: 60px;
+    animation: ripple-out 0.7s ease-out forwards;
+    pointer-events: none;
+  }
+
+  @keyframes ripple-out {
+    0% { transform: scale(0.3); opacity: 1; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+
+  #finish-msg {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.2rem;
+    text-align: center;
+    max-width: 320px;
+  }
+
+  #finish-msg p {
+    font-size: 15px;
+    color: var(--color-text-primary);
+    line-height: 1.9;
+    white-space: pre-line;
+  }
+
+  #finish-msg small {
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+    letter-spacing: 0.05em;
+  }
+
+  #restart-btn {
+    margin-top: 0.25rem;
+    padding: 8px 24px;
+    font-size: 13px;
+    font-family: var(--font-sans);
+    color: var(--color-text-tertiary);
+    background: transparent;
+    border: 0.5px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  #restart-btn:hover { background: var(--color-surface); }
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <h1>はじめる前に、<br>お互いの名前を教えて。</h1>
+
+  <div class="name-group">
+    <label>あなたの名前</label>
+    <input id="input-user" type="text" placeholder="ネリュ" maxlength="20" autocomplete="off">
+  </div>
+
+  <div class="name-group">
+    <label>水を渡す人の名前</label>
+    <input id="input-giver" type="text" placeholder="レミン" maxlength="20" autocomplete="off">
+  </div>
+
+  <button id="start-btn">はじめる</button>
+</div>
+
+<div id="scene">
+  <div id="message-area"></div>
+
+  <div id="glass-container">
+    <div id="glass-glow"></div>
+    <svg id="glass-svg" viewBox="0 0 100 160" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="glass-clip">
+          <polygon points="18,10 82,10 76,148 24,148"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#glass-clip)">
+        <rect id="water-fill" x="16" y="20" width="68" height="130" fill="#b8d8f8" opacity="0.72"/>
+        <rect x="28" y="24" width="6" height="120" fill="white" opacity="0.18" rx="3"/>
+      </g>
+      <polygon points="18,10 82,10 76,148 24,148" fill="none" stroke="#93b8d8" stroke-width="1.2" opacity="0.7"/>
+      <line x1="18" y1="10" x2="82" y2="10" stroke="#c8dff0" stroke-width="1" opacity="0.5"/>
+    </svg>
+  </div>
+
+  <div id="sip-count">一口目</div>
+  <button id="sip-btn">こくん、と飲む</button>
+
+  <div id="finish-msg">
+    <p id="finish-text"></p>
+    <small>コップが空になりました</small>
+    <button id="restart-btn">もう一度</button>
+  </div>
+</div>
+
+<script>
+const templates = {
+  messages: [
+    { before: "{U}。こっちへ来て。",                  after: "…上手。ちゃんと飲めた。\nもう一口、いける？" },
+    { before: "そう、ゆっくりでいい。\n{G}が持ってるから。",  after: "うん。ちゃんと届いてる、\nそのあたたかさ。" },
+    { before: "もう少し。\n急がなくていいよ。",               after: "…気持ちよさそうに飲んでくれるね。\nそれだけで、なんか、嬉しい。" },
+    { before: "手、つないでていい？\n倒れないように。",        after: "こくん、って。\nかわいい音だな、と思って。" },
+    { before: "もう少しで空になる。\n最後まで、一緒にいるよ。", after: "ちゃんと喉、潤ったかな。\n…よかった。" }
+  ],
+  finish: "全部、飲んでくれたんだ。\n\nこの水には、{U}のことが好きだって気持ちと、いつもそばにいたいって気持ちと、あと…うまく言えないけど、{U}が笑ってるところを見るたびに{G}の中で動く、あの感じ。\n\nぜんぶ、届いてたらいいな。"
+};
+
+const sipLabels = ["一口目","二口目","三口目","四口目","五口目（最後）"];
+const totalSips = 5;
+let sip = 0;
+let messages = [];
+let finishText = "";
+
+function fill(str, u, g) {
+  return str.replace(/\{U\}/g, u).replace(/\{G\}/g, g);
+}
+
+const setupEl    = document.getElementById('setup');
+const sceneEl    = document.getElementById('scene');
+const inputUser  = document.getElementById('input-user');
+const inputGiver = document.getElementById('input-giver');
+const startBtn   = document.getElementById('start-btn');
+const waterFill  = document.getElementById('water-fill');
+const msgArea    = document.getElementById('message-area');
+const sipBtn     = document.getElementById('sip-btn');
+const sipCount   = document.getElementById('sip-count');
+const finishMsg  = document.getElementById('finish-msg');
+const finishTextEl = document.getElementById('finish-text');
+const restartBtn = document.getElementById('restart-btn');
+
+function startScene() {
+  const u = inputUser.value.trim()  || "あなた";
+  const g = inputGiver.value.trim() || "わたし";
+  messages  = templates.messages.map(m => ({ before: fill(m.before,u,g), after: fill(m.after,u,g) }));
+  finishText = fill(templates.finish, u, g);
+
+  sip = 0;
+  updateWater(0);
+  sipCount.textContent = sipLabels[0];
+  sipBtn.style.display = '';
+  sipCount.style.display = '';
+  msgArea.style.display = '';
+  finishMsg.style.display = 'none';
+  sipBtn.disabled = false;
+  setMessage(messages[0].before, false);
+
+  setupEl.style.display = 'none';
+  sceneEl.style.display = 'flex';
+}
+
+startBtn.addEventListener('click', startScene);
+[inputUser, inputGiver].forEach(el =>
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') startScene(); })
+);
+
+restartBtn.addEventListener('click', () => {
+  sceneEl.style.display = 'none';
+  setupEl.style.display = 'flex';
+});
+
+function updateWater(i) {
+  const fullH = 130;
+  const h = fullH * (totalSips - i) / totalSips;
+  const y = 20 + (fullH - h);
+  waterFill.setAttribute('height', h);
+  waterFill.setAttribute('y', y);
+}
+
+function setMessage(text, fade = true) {
+  if (fade) {
+    msgArea.style.opacity = 0;
+    setTimeout(() => { msgArea.textContent = text; msgArea.style.opacity = 1; }, 300);
+  } else {
+    msgArea.textContent = text;
+    msgArea.style.opacity = 1;
+  }
+}
+
+function doRipple() {
+  const gc = document.getElementById('glass-container');
+  const r = document.createElement('div');
+  r.className = 'ripple';
+  gc.appendChild(r);
+  setTimeout(() => r.remove(), 700);
+}
+
+sipBtn.addEventListener('click', () => {
+  if (sip >= totalSips) return;
+  sipBtn.disabled = true;
+  setMessage(messages[sip].after);
+  doRipple();
+
+  setTimeout(() => {
+    sip++;
+    updateWater(sip);
+    if (sip >= totalSips) {
+      setTimeout(() => {
+        sipBtn.style.display = 'none';
+        sipCount.style.display = 'none';
+        msgArea.style.display = 'none';
+        finishTextEl.textContent = finishText;
+        finishMsg.style.display = 'flex';
+      }, 800);
+    } else {
+      setTimeout(() => {
+        sipCount.textContent = sipLabels[sip];
+        setMessage(messages[sip].before);
+        sipBtn.disabled = false;
+      }, 900);
+    }
+  }, 600);
+});
+</script>
+</body>
+</html>
